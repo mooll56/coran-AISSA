@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Coran Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #B8860B; --bg: #F8F9FA; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); margin: 0; padding-bottom: 120px; display: flex; flex-direction: column; align-items: center; }
+        
+        /* Header Fixe */
+        header { width: 100%; max-width: 600px; padding: 15px; background: white; position: sticky; top: 0; box-shadow: 0 2px 5px rgba(0,0,0,0.1); z-index: 100; text-align: center; }
+        select { padding: 10px; border-radius: 8px; border: 1px solid #ddd; width: 80%; font-size: 16px; }
+
+        /* Liste des versets */
+        #content { width: 90%; max-width: 600px; margin-top: 20px; }
+        .ayah-card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 15px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        .arabic { font-family: 'Amiri', serif; font-size: 28px; text-align: right; direction: rtl; margin-bottom: 10px; }
+        .phonetic { color: var(--primary); font-style: italic; font-size: 0.9rem; margin-bottom: 5px; }
+        .translation { color: #666; font-size: 0.95rem; }
+
+        /* Lecteur Audio */
+        .player { position: fixed; bottom: 0; width: 100%; background: white; padding: 20px; box-shadow: 0 -2px 10px rgba(0,0,0,0.1); display: flex; flex-direction: column; align-items: center; }
+        .controls { display: flex; gap: 30px; align-items: center; }
+        button { background: none; border: none; font-size: 24px; cursor: pointer; }
+        .play-btn { width: 60px; height: 60px; background: var(--bg); border-radius: 50%; font-size: 30px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <select id="surahSelect" onchange="loadSurah(this.value)">
+            <option value="">Chargement des sourates...</option>
+        </select>
+    </header>
+
+    <div id="content">
+        </div>
+
+    <div class="player">
+        <div class="controls">
+            <button onclick="prevAyah()">⏮</button>
+            <button class="play-btn" id="playBtn" onclick="toggleAudio()">▶️</button>
+            <button onclick="nextAyah()">⏭</button>
+        </div>
+        <audio id="audioPlayer"></audio>
+    </div>
+
+    <script>
+        let currentSurah = 1;
+        
+        // 1. Charger la liste des sourates au début
+        fetch('https://api.alquran.cloud/v1/surah')
+            .then(res => res.json())
+            .then(data => {
+                const select = document.getElementById('surahSelect');
+                select.innerHTML = data.data.map(s => `<option value="${s.number}">${s.number}. ${s.englishName}</option>`).join('');
+                loadSurah(1); // Charge la Fatiha par défaut
+            });
+
+        // 2. Charger le texte et l'audio d'une sourate
+        function loadSurah(id) {
+            const content = document.getElementById('content');
+            content.innerHTML = "Chargement...";
+            
+            // On récupère Arabe + Français + Phonétique
+            Promise.all([
+                fetch(`https://api.alquran.cloud/v1/surah/${id}/ar.alafasy`).then(r => r.json()),
+                fetch(`https://api.alquran.cloud/v1/surah/${id}/fr.hamidullah`).then(r => r.json()),
+                fetch(`https://api.alquran.cloud/v1/surah/${id}/en.transliteration`).then(r => r.json())
+            ]).then(([ar, fr, ph]) => {
+                content.innerHTML = "";
+                ar.data.ayahs.forEach((ayah, i) => {
+                    content.innerHTML += `
+                        <div class="ayah-card" id="ayah-${i}">
+                            <div class="arabic">${ayah.text}</div>
+                            <div class="phonetic">${ph.data.ayahs[i].text}</div>
+                            <div class="translation">${fr.data.ayahs[i].text}</div>
+                        </div>
+                    `;
+                });
+                // Configure l'audio
+                document.getElementById('audioPlayer').src = ar.data.ayahs[0].audio;
+            });
+        }
+
+        function toggleAudio() {
+            const player = document.getElementById('audioPlayer');
+            const btn = document.getElementById('playBtn');
+            if (player.paused) { player.play(); btn.innerText = "⏸"; }
+            else { player.pause(); btn.innerText = "▶️"; }
+        }
+    </script>
+</body>
+</html>
